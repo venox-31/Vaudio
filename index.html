@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+ <link rel="icon" type="image/png" href="Audio.png">
+<title>محول النص إلى كلام — Text to Speech</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0f1724;
+    --card: rgba(255,255,255,0.04);
+    --accent: #7c5cff;
+    --glass: rgba(255,255,255,0.04);
+    --muted: rgba(255,255,255,0.65);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 600px at 10% 10%, rgba(124,92,255,0.12), transparent),
+                radial-gradient(1000px 500px at 90% 90%, rgba(0,210,255,0.06), transparent),
+                var(--bg);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px;
+  }
+
+  .container{
+    width:100%;
+    max-width:920px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:14px;
+    padding:22px;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:20px;
+  }
+
+  header{
+    grid-column: 1 / -1;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:4px;
+  }
+  h1{font-size:18px;margin:0;font-weight:600}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  /* Editor */
+  .editor{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:10px;
+    padding:14px;
+    min-height:360px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  textarea{
+    width:100%;
+    min-height:220px;
+    resize:vertical;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.02);
+    color:#fff;
+    padding:12px;
+    font-size:15px;
+    line-height:1.5;
+    outline:none;
+  }
+
+  .controls-row{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+
+  .btn{
+    background: linear-gradient(180deg,var(--accent), #5b3de0);
+    border:none;
+    color:white;
+    padding:10px 14px;
+    border-radius:9px;
+    cursor:pointer;
+    font-weight:600;
+    box-shadow: 0 6px 18px rgba(124,92,255,0.18);
+  }
+  .btn.ghost{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.06);
+    box-shadow:none;
+    color:var(--muted);
+  }
+  .small{
+    padding:8px 10px;font-size:14px;border-radius:8px;
+  }
+
+  /* Sidebar */
+  .sidebar{
+    padding:14px;
+    border-radius:10px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    min-height:360px;
+  }
+
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  select, input[type=range], input[type=number]{
+    width:100%;
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.06);
+    color:#fff;
+    padding:8px;
+    border-radius:8px;
+    outline:none;
+  }
+
+  .row{display:flex;gap:8px;align-items:center}
+  .col{flex:1}
+
+  .preset-list{display:flex;flex-direction:column;gap:8px}
+  .preset{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);cursor:pointer;font-size:14px;color:var(--muted)}
+  .preset:hover{background:rgba(255,255,255,0.03);color:#fff}
+
+  .status{
+    margin-top:6px;
+    font-size:13px;color:var(--muted);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+
+  footer{
+    grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px;margin-top:6px;
+  }
+
+  .voice-meta{font-size:12px;color:var(--muted)}
+
+  /* responsive */
+  @media (max-width:900px){
+    .container{grid-template-columns:1fr; padding:16px}
+    .sidebar{order:2}
+  }
+
+</style>
+</head>
+<body>
+
+<div class="container" role="application" aria-label="محول النص إلى كلام">
+  <header>
+    <div>
+      <h1>محول النص إلى كلام</h1>
+      <p class="lead">اكتب نصك ثم اختر الصوت والسرعة—اضغط تشغيل للاستماع فورًا</p>
+    </div>
+    <div style="text-align:left">
+      <span class="voice-meta" id="voiceCount">تحميل الأصوات...</span>
+    </div>
+  </header>
+
+  <!-- محرر النص -->
+  <main class="editor" aria-label="محرر النص">
+    <textarea id="textInput" placeholder="اكتب نصك هنا — جرب: مرحبًا! كيف حالك اليوم؟"></textarea>
+
+    <div class="controls-row">
+      <button class="btn small" id="playBtn" title="تشغيل">▶ تشغيل</button>
+      <button class="btn small ghost" id="pauseBtn" title="إيقاف مؤقت">⏸ إيقاف مؤقت</button>
+      <button class="btn small ghost" id="resumeBtn" title="استئناف">⏯ استئناف</button>
+      <button class="btn small ghost" id="stopBtn" title="إيقاف وإلغاء">⏹ إيقاف</button>
+
+      <div style="margin-inline-start:auto; display:flex; gap:8px; align-items:center;">
+        <button class="btn ghost small" id="copyBtn" title="نسخ النص">نسخ</button>
+        <button class="btn ghost small" id="clearBtn" title="مسح">مسح</button>
+      </div>
+    </div>
+
+    <div class="status" aria-live="polite">
+      <div id="statusText">جاهز</div>
+      <div id="progress">—</div>
+    </div>
+  </main>
+
+  <!-- الشريط الجانبي -->
+  <aside class="sidebar" aria-label="إعدادات الصوت">
+    <div>
+      <label for="voiceSelect">اختر الصوت</label>
+      <select id="voiceSelect" aria-label="قائمة الأصوات"></select>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label for="rateRange">السرعة: <span id="rateValue">1</span>x</label>
+        <input type="range" id="rateRange" min="0.5" max="2" step="0.1" value="1">
+      </div>
+      <div style="width:76px">
+        <label for="pitchRange">النبرة: <span id="pitchValue">1</span></label>
+        <input type="range" id="pitchRange" min="0" max="2" step="0.1" value="1">
+      </div>
+    </div>
+
+    <div>
+      <label for="volumeRange">مستوى الصوت: <span id="volumeValue">1</span></label>
+      <input type="range" id="volumeRange" min="0" max="1" step="0.05" value="1">
+    </div>
+
+    <div>
+      <label>نصوص تجريبية (نماذج)</label>
+      <div class="preset-list">
+        <div class="preset" data-text="مرحبًا! هذا تجربة لتحويل النص إلى كلام.">مقدمة قصيرة</div>
+        <div class="preset" data-text="أهلاً بك في موقعنا. نتمنى لك تجربة ممتعة وسلسة.">رسالة ترحيبية</div>
+        <div class="preset" data-text="يرجى الانتظار قليلاً بينما نقوم بمعالجة طلبك. شكراً لصبرك.">رسالة خدمة</div>
+        <div class="preset" data-text="تم الحفظ بنجاح. يمكنك متابعة العمل الآن.">تأكيد نجاح</div>
+      </div>
+    </div>
+
+    <div>
+      <label>خيارات متقدمة</label>
+      <div class="row" style="gap:6px;">
+        <button class="btn small ghost" id="saveSettings">حفظ الإعدادات</button>
+        <button class="btn small ghost" id="loadSettings">تحميل</button>
+      </div>
+    </div>
+  </aside>
+
+  <footer>
+    <div style="color:var(--muted);font-size:13px">بني باستخدام Web Speech API — يعمل دون خادم</div>
+  </footer>
+</div>
+
+<script>
+  // عناصر DOM
+  const textInput = document.getElementById('textInput');
+  const playBtn = document.getElementById('playBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  const voiceSelect = document.getElementById('voiceSelect');
+  const rateRange = document.getElementById('rateRange');
+  const pitchRange = document.getElementById('pitchRange');
+  const volumeRange = document.getElementById('volumeRange');
+
+  const rateValue = document.getElementById('rateValue');
+  const pitchValue = document.getElementById('pitchValue');
+  const volumeValue = document.getElementById('volumeValue');
+
+  const statusText = document.getElementById('statusText');
+  const progress = document.getElementById('progress');
+  const voiceCount = document.getElementById('voiceCount');
+
+  const synth = window.speechSynthesis;
+  let voices = [];
+  let utterance = null;
+  let charIndex = 0;
+
+  // تحديث قيم ال sliders
+  rateRange.addEventListener('input', ()=> { rateValue.textContent = rateRange.value; });
+  pitchRange.addEventListener('input', ()=> { pitchValue.textContent = pitchRange.value; });
+  volumeRange.addEventListener('input', ()=> { volumeValue.textContent = volumeRange.value; });
+
+  // جلب الأصوات (voices)
+  function populateVoices(){
+    voices = synth.getVoices() || [];
+    voiceSelect.innerHTML = '';
+    if(voices.length === 0){
+      voiceSelect.disabled = true;
+      voiceCount.textContent = "لا توجد أصوات متاحة";
+      return;
+    }
+    voiceSelect.disabled = false;
+    voices.forEach((v, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      // اسم اللغة مع اسم الصوت
+      opt.textContent = `${v.name} — ${v.lang}${v.default ? ' (افتراضي)' : ''}`;
+      voiceSelect.appendChild(opt);
+    });
+    voiceCount.textContent = `الأصوات: ${voices.length}`;
+    // حاول اختيار صوت عربي إن وجد
+    const arabicIndex = voices.findIndex(v => v.lang && v.lang.startsWith('ar'));
+    if(arabicIndex >= 0) voiceSelect.value = arabicIndex;
+  }
+
+  populateVoices();
+  // بعض المتصفحات تنطق بعد تحميل الأصوات
+  if (speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = populateVoices;
+  }
+
+  // وظائف التحكم في النطق
+  function createUtterance(text){
+    if(!text) return null;
+    const u = new SpeechSynthesisUtterance(text);
+    const selected = voices[voiceSelect.value] || null;
+    if(selected){
+      u.voice = selected;
+    }
+    u.rate = parseFloat(rateRange.value);
+    u.pitch = parseFloat(pitchRange.value);
+    u.volume = parseFloat(volumeRange.value);
+    // تابع الأحداث لتعقب التقدم والحالة
+    u.onstart = () => {
+      statusText.textContent = "يتم التشغيل...";
+      charIndex = 0;
+      updateProgress();
+    };
+    u.onpause = () => { statusText.textContent = "موقوف مؤقتًا"; };
+    u.onresume = () => { statusText.textContent = "استئناف التشغيل"; };
+    u.onend = () => {
+      statusText.textContent = "انتهى النطق";
+      progress.textContent = "100%";
+      utterance = null;
+    };
+    u.onerror = (e) => {
+      statusText.textContent = "حدث خطأ في التشغيل";
+      console.error("Speech error:", e);
+      utterance = null;
+    };
+    // بعض المتصفحات تقدم حدث boundary لمتابعة الموقع (ليس متاحًا في كل المتصفحات)
+    u.onboundary = (ev) => {
+      if(ev.name === 'word' || ev.name === 'sentence'){
+        charIndex = ev.charIndex || charIndex;
+        updateProgress();
+      }
+    };
+    return u;
+  }
+
+  function updateProgress(){
+    // تحديث تقدم تقريبي بناء على طول النص وموقع charIndex
+    const text = textInput.value || '';
+    if(!text) { progress.textContent = '—'; return; }
+    const idx = charIndex || 0;
+    const perc = Math.min(100, Math.round((idx / Math.max(1, text.length)) * 100));
+    progress.textContent = perc + '%';
+  }
+
+  // تشغيل
+  playBtn.addEventListener('click', ()=> {
+    const text = textInput.value.trim();
+    if(!text) {
+      statusText.textContent = "أدخل نصًا أولاً";
+      return;
+    }
+    // إلغاء أي نطق سابق
+    if(synth.speaking) {
+      synth.cancel();
+    }
+    utterance = createUtterance(text);
+    if(utterance){
+      try {
+        synth.speak(utterance);
+        statusText.textContent = "قيد التشغيل";
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = "فشل في التشغيل";
+      }
+    }
+  });
+
+  // إيقاف مؤقت
+  pauseBtn.addEventListener('click', ()=> {
+    if(synth.speaking && !synth.paused){
+      synth.pause();
+      statusText.textContent = "تم الإيقاف مؤقتًا";
+    }
+  });
+
+  // استئناف
+  resumeBtn.addEventListener('click', ()=> {
+    if(synth.paused){
+      synth.resume();
+      statusText.textContent = "تم الاستئناف";
+    }
+  });
+
+  // إيقاف/إلغاء
+  stopBtn.addEventListener('click', ()=> {
+    if(synth.speaking || synth.paused){
+      synth.cancel();
+      statusText.textContent = "تم الإيقاف";
+      progress.textContent = "—";
+      utterance = null;
+    }
+  });
+
+  // نسخ النص
+  copyBtn.addEventListener('click', async ()=> {
+    try {
+      await navigator.clipboard.writeText(textInput.value || '');
+      statusText.textContent = "تم نسخ النص";
+    } catch {
+      statusText.textContent = "فشل نسخ النص";
+    }
+  });
+
+  // مسح
+  clearBtn.addEventListener('click', ()=> {
+    textInput.value = '';
+    statusText.textContent = "نص المحرر مُمسوح";
+    progress.textContent = "—";
+  });
+
+  // تحميل/حفظ الإعدادات البسيطة
+  document.getElementById('saveSettings').addEventListener('click', ()=> {
+    const settings = {
+      voiceIndex: voiceSelect.value,
+      rate: rateRange.value,
+      pitch: pitchRange.value,
+      volume: volumeRange.value,
+      text: textInput.value
+    };
+    localStorage.setItem('tts_settings', JSON.stringify(settings));
+    statusText.textContent = "تم حفظ الإعدادات محليًا";
+  });
+
+  document.getElementById('loadSettings').addEventListener('click', ()=> {
+    const raw = localStorage.getItem('tts_settings');
+    if(!raw){ statusText.textContent = "لا توجد إعدادات محفوظة"; return; }
+    try{
+      const s = JSON.parse(raw);
+      if(s.voiceIndex !== undefined) voiceSelect.value = s.voiceIndex;
+      if(s.rate) rateRange.value = s.rate;
+      if(s.pitch) pitchRange.value = s.pitch;
+      if(s.volume) volumeRange.value = s.volume;
+      if(s.text) textInput.value = s.text;
+      rateValue.textContent = rateRange.value;
+      pitchValue.textContent = pitchRange.value;
+      volumeValue.textContent = volumeRange.value;
+      statusText.textContent = "تم تحميل الإعدادات";
+    }catch(e){
+      statusText.textContent = "فشل تحميل الإعدادات";
+    }
+  });
+
+  // عند النقر على نموذج نصي (preset)
+  document.querySelectorAll('.preset').forEach(el=>{
+    el.addEventListener('click', ()=> {
+      textInput.value = el.dataset.text || '';
+      statusText.textContent = "تم وضع نص تجريبي";
+    });
+  });
+
+  // محاولة تحديث التقدم كل نصف ثانية كنسخة احتياطية (بعض المتصفحات لا تدعم onboundary)
+  setInterval(()=> {
+    if(synth.speaking && !synth.paused){
+      // زيادة تخمينية لموقع الحرف عند الكلام
+      charIndex += Math.round( (textInput.value.length / Math.max(1, (parseFloat(rateRange.value) * 5))) );
+      updateProgress();
+    }
+  }, 500);
+
+  // عندما يتغير اختيار الصوت، نُظهر اسم الصوت
+  voiceSelect.addEventListener('change', ()=> {
+    const v = voices[voiceSelect.value];
+    document.getElementById('voiceCount').textContent = v ? `${v.name} — ${v.lang}` : 'محدد';
+  });
+
+  // تحفظ الإعدادات الافتراضية إن وُجدت
+  (function loadOnStart(){
+    const raw = localStorage.getItem('tts_settings');
+    if(!raw) return;
+    try{
+      const s = JSON.parse(raw);
+      if(s.rate) rateRange.value = s.rate;
+      if(s.pitch) pitchRange.value = s.pitch;
+      if(s.volume) volumeRange.value = s.volume;
+      rateValue.textContent = rateRange.value;
+      pitchValue.textContent = pitchRange.value;
+      volumeValue.textContent = volumeRange.value;
+      if(s.text) textInput.value = s.text;
+    }catch(e){}
+  })();
+
+  // تحسين تجربة على الأجهزة المحمولة: عند تغيير قيمة slider، نوقف أي نطق حالي
+  [rateRange, pitchRange, volumeRange, voiceSelect].forEach(el=>{
+    el.addEventListener('input', ()=> {
+      if(synth.speaking) {
+        synth.cancel();
+        statusText.textContent = "تغييرات الإعداد ألغت النطق الحالي";
+        progress.textContent = "—";
+      }
+    });
+  });
+
+  // Accessibility: Enter on textarea + Ctrl+Enter triggers speak
+  textInput.addEventListener('keydown', (e)=>{
+    if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+      playBtn.click();
+    }
+  });
+
+</script>
+
+</body>
+</html>
